@@ -21,7 +21,7 @@ Without this stage, the same drafting mistake repeats quietly, client after clie
 
 ## Intended Integrations (not live in this demo)
 
-- **A CRM or client-analytics backend** (HubSpot, a Postgres client table, or the agency's own account-health store) would be the live source of post-save-play account outcomes over time (renewal, churn, health-score movement 30/60/90 days after a save-play), instead of the outcomes being read out of `context/client-book.md` and `context/decisions-log.md` by hand here.
+- **GoHighLevel** (the agency's CRM / pipeline / system of record, or an equivalent client-analytics backend such as HubSpot or a Postgres client table) would be the live source of post-save-play account outcomes over time (renewal, churn, health-score movement 30/60/90 days after a save-play), instead of the outcomes being read out of `context/client-book.md` and `context/decisions-log.md` by hand here.
 - **A scheduled job** would diff this cycle's pattern log against last cycle's and surface which candidate patterns gained or lost evidence, instead of me re-reading the whole log each run.
 - **A shared pattern log** (a Notion database or Airtable base) would hold each pattern as a queryable row with its evidence and promotion status, instead of the flat `context/learnings-log.md` file this skill appends to.
 - None of these are wired into this repo. This demo runs on whatever outcomes are recorded in the fictional client book and decisions log, and it states plainly when a step depends on an integration it does not have.

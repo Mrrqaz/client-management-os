@@ -4,9 +4,11 @@
 
 This repo answers a different question than the demo video does. The video shows the hub working an agency's client book end to end. This repo shows how I'd actually architect it: which real, proven patterns I'd start from, how I'd assemble them into something coherent, and how I'd organize the result the way a production system actually gets organized, not as a pile of prompts.
 
+**A note on runtime.** This repo is the **System-Pack / Claude-Code view** of the hub: the skills, directives, and executions as they'd be installed into an AI-native buyer's own agentic OS. The **AI-Employee delivery of the same hub runs on Hermes** (the autonomous employee runtime), 24/7, with **Claude Code as the take-control surface** when the operator wants to step in. Same skills, same gates, same client book; the difference is which surface is the primary orchestration layer. Everything below reads the same on either runtime.
+
 ## System map
 
-Five pipeline stages, matched to the real Client Management system's diagram, plus five things that run underneath the whole flow rather than living in one stage:
+Five pipeline stages, matched to the real Client Management system's diagram, plus six things that run underneath the whole flow rather than living in one stage (the original four controls, plus two additions beyond that band, `failure-containment` and the `billing-signal-watch` sensor):
 
 ```mermaid
 flowchart LR
@@ -21,11 +23,16 @@ flowchart LR
     LEARN[learning-loop]
     COST[cost-and-risk-guard]
     FAIL[failure-containment]
+    BILL[billing-signal-watch]
 
     HAND -.writes through.-> SYNC
     WORK -.writes through.-> SYNC
     RISK -.writes through.-> SYNC
     PACK -.writes through.-> SYNC
+    BILL -.writes through.-> SYNC
+
+    BILL -.commercial signal.-> RISK
+    BILL -.MRR / dollar dimension.-> COST
 
     WORK -.drafts held by.-> GATE
     REP -.drafts held by.-> GATE
@@ -46,7 +53,7 @@ flowchart LR
     style SENT fill:#f4f4f4,stroke:#333,stroke-width:2px
 ```
 
-The flow along the top is the arc a client's account actually moves through. The five things underneath aren't a stage anyone visits, they're infrastructure the top row depends on: `client-book-sync` is what every stage writes state through, `client-facing-approval-gate` is what every client-facing draft waits on, `cost-and-risk-guard` is what gates an expensive re-scan, `learning-loop` is what compares outcomes over time and feeds what it learns back into drafting, and `failure-containment` is the tenth control, the one addition beyond the original four-box diagram band. The real Client Management scope this repo is modeled on names "handles its own failure cleanly, never sends bad output" as its own trust-closing pillar, distinct from spotting a risk in the client's world, and that earned its own policy rather than being folded into a stage it doesn't quite belong to. See `context/decisions-log.md`'s 2026-04-21 entry for the specific design mistake that decision corrected.
+The flow along the top is the arc a client's account actually moves through. The things underneath aren't a stage anyone visits, they're infrastructure the top row depends on: `client-book-sync` is what every stage writes state through, `client-facing-approval-gate` is what every client-facing draft waits on, `cost-and-risk-guard` is what gates an expensive re-scan, `learning-loop` is what compares outcomes over time and feeds what it learns back into drafting, `failure-containment` is the one addition beyond the original four-box diagram band, and `billing-signal-watch` is a second addition, a Stripe sensor that watches the money-side distress (a failed renewal, a downgrade, an involuntary churn) a relationship score and a performance dashboard both miss, and feeds it to `retention-risk-scan`'s commercial track and `cost-and-risk-guard`'s dollar dimension. The real Client Management scope this repo is modeled on names "handles its own failure cleanly, never sends bad output" as its own trust-closing pillar, distinct from spotting a risk in the client's world, and that earned its own policy rather than being folded into a stage it doesn't quite belong to. See `context/decisions-log.md`'s 2026-04-21 entry for the specific design mistake that decision corrected.
 
 ## The skills
 
@@ -62,10 +69,11 @@ The flow along the top is the arc a client's account actually moves through. The
 | `learning-loop` | Control: Learning loop | Tracks approval/rejection patterns and save-play outcomes, compresses them into a candidate pattern log, and requires a human to promote a pattern before it changes a drafting default |
 | `cost-and-risk-guard` | Control: Cost + risk control | Gates an expensive re-scan or paid step behind the client's health tier and a cache-freshness check, so spend tracks risk instead of running uniformly across the whole book |
 | `failure-containment` | Addition: never sends bad output | Handles this system's own failure to produce a trustworthy draft (a source won't load, two inputs conflict, an approval gets rejected) and enforces the universal never-auto-send-unverified-output gate in front of `client-facing-approval-gate` |
+| `billing-signal-watch` | Addition: Stripe money-side sensor | Watches Stripe billing health (failed/declined payments, downgrades, involuntary churn) read-only, hands each event to `retention-risk-scan` as a separate commercial-distress track (never a relationship-stack signal, never an auto-tier-flip), and anchors the account's MRR as the dollar dimension `cost-and-risk-guard` weighs a spend against |
 
 ## Why this shape, and where it came from
 
-I mapped the real Client Management system's diagram (five stages, four underlying controls) and its actual scope document before picking a single skill, then researched the best existing public Claude Code skill pattern for each stage and adapted it, the same discipline I used for my other two demo repos, [operator-os](https://github.com/Mrrqaz/operator-os) and [gtm-engineer-os](https://github.com/Mrrqaz/gtm-engineer-os), and for the sibling system repo, [outbound-signal-os](https://github.com/Mrrqaz/outbound-signal-os). One skill (`failure-containment`) goes beyond the original four-box control band; the README section above explains why. Star and fork counts below are a snapshot from when I checked them, July 2026, and will have moved by the time anyone reads this. The sources, by skill:
+I mapped the real Client Management system's diagram (five stages, four underlying controls) and its actual scope document before picking a single skill, then researched the best existing public Claude Code skill pattern for each stage and adapted it, the same discipline I used for my other two demo repos, [operator-os](https://github.com/Mrrqaz/operator-os) and [gtm-engineer-os](https://github.com/Mrrqaz/gtm-engineer-os), and for the sibling system repo, [outbound-signal-os](https://github.com/Mrrqaz/outbound-signal-os). Two skills (`failure-containment` and the `billing-signal-watch` Stripe sensor) go beyond the original four-box control band; the README section above explains why. Star and fork counts below are a snapshot from when I checked them, July 2026, and will have moved by the time anyone reads this. The sources, by skill:
 
 - **`handoff-intake`**: two real, verified patterns composed into one this repo needed. **evolsb's `claude-legal-skill`** (356 stars): its extract-key-terms-into-a-table and identify-missing-provisions mechanics, for pulling scope and deliverables out of a vague contract. **rampstackco's `claude-skills`**, the `team-onboarding-playbook`: its "missing access is the most common day-1 failure point" instinct, reframed from employee onboarding to client onboarding. Composing the two into one messy-handoff-to-structured-record parser is my own design, no external skill did that exact thing.
 - **`workspace-provision`**: **OneWave AI's `claude-skills`**, the `onboarding-checklist` skill (208 stars / 35 forks): its phased-checklist-from-real-scope engine, with a stricter write-and-send discipline built around it (OneWave's version writes and sends ungated, mine routes through `client-book-sync` and holds for `client-facing-approval-gate`). A lower-confidence secondary, `automazeio/ccpm` (8.2k stars), noted but not sourced from, it's built for software project management, not client onboarding.
@@ -77,15 +85,16 @@ I mapped the real Client Management system's diagram (five stages, four underlyi
 - **`learning-loop`**: **coreyhaines31's `marketingskills`**, its `ab-testing` skill, the same source my sibling repo cites for its own learning loop: the statistical-rigor discipline and the Result/Pattern log format, reused here for client outcomes instead of campaign variants.
 - **`cost-and-risk-guard`**: **wreynoir's `company-enrichment-skill`** (the cheap-check-before-paid-spend gate) and **jeremylongshore's `claude-code-plugins-plus-skills`** (~2.5k stars, its `api-cache-manager` caching pattern), both the same sources my sibling repo cites for its own spend gate, adapted here to a client-health-tier check instead of an ICP-tier check.
 - **`failure-containment`**: **wshobson's `agents`** (37.5k stars / 4k forks): its `error-handling-patterns` skill for the retry/circuit-breaker logic, and its `incident-runbook-templates` skill for the escalation shape. The never-auto-send-unverified-output gate itself is my own design, no external skill I found guards that specific edge (the guardrail repos I checked all guard the security edge, not this one).
+- **`billing-signal-watch`**: no external Claude Code skill turned up that watches Stripe billing health for churn signals and feeds it into an account-management hub, so I won't attach a star count to a repo that does something else. What it draws on is real in its own right: Stripe's own documented billing-health surface (dunning, `invoice.payment_failed` events, Smart Retries, involuntary-vs-voluntary churn), verifiable in Stripe's Billing docs. The design choice, keeping a billing event on its own commercial-distress track that never enters the relationship signal stack, is my own, a deliberate mirror of how `retention-risk-scan` already separates operational/source anomalies from the relationship signals. Stripe's vocabulary, this repo's separate-track discipline.
 
-Three pieces across this repo have no external source I could verify, and each skill says so directly instead of implying otherwise: the messy-handoff-to-structured-record composition in `handoff-intake`, the recurring-pack compiler and one-approval-scoping rule in `approval-pack-assembler`, and the never-auto-send-unverified-output gate in `failure-containment`. Those are my own design, and each skill explains what it's informed by even where nothing existed to adapt directly.
+Four pieces across this repo have no external Claude Code skill source I could verify, and each skill says so directly instead of implying otherwise: the messy-handoff-to-structured-record composition in `handoff-intake`, the recurring-pack compiler and one-approval-scoping rule in `approval-pack-assembler`, the never-auto-send-unverified-output gate in `failure-containment`, and the billing-as-a-separate-commercial-track composition in `billing-signal-watch` (which leans on Stripe's real billing-health vocabulary but on no existing skill). Those are my own design, and each skill explains what it's informed by even where nothing existed to adapt directly.
 
 ## The 3-layer pattern
 
 Built the way I actually structure agentic systems, not a generic repo layout, matching the real Autoage directive/orchestration/execution pattern:
 
-- **`directives/`** (Layer 1): 10 policy SOPs, one per skill, defining what counts as a complete handoff record, what evidence a report needs, how the retention signal stack works, and so on. Named to match the real system's own directive naming convention.
-- **`.claude/skills/`** (Layer 2): the 10 skills above, each reading its directive and doing the judgment work a script can't.
+- **`directives/`** (Layer 1): 11 policy SOPs, one per skill, defining what counts as a complete handoff record, what evidence a report needs, how the retention signal stack works, and so on. Named to match the real system's own directive naming convention.
+- **`.claude/skills/`** (Layer 2): the 11 skills above, each reading its directive and doing the judgment work a script can't.
 - **`executions/`** (Layer 3): 3 small illustrative Python scripts (`retention_risk_score.py`, `cost_risk_gate.py`, `client_book_writer.py`) implementing the pieces that shouldn't be re-reasoned by an LLM every run: a stacked-signal scoring formula, a health-tier spend gate, a single-writer record update. Runnable, fictional data only, no live calls.
 
 My other two demo repos are pure markdown, prompts and worked examples only. This one has a thin real code layer underneath, same as its sibling `outbound-signal-os`, because both repos are demonstrating a system, not an operating identity, and a system that never touches deterministic code isn't how I'd actually build one.
@@ -99,17 +108,20 @@ Every skill states its intended integrations, the real tools it would connect to
 | Handoff and contracts | A shared drive or CLM (Google Drive, PandaDoc), an e-signature platform's API (DocuSign, HelloSign), an email-thread parser |
 | Workspace and tasks | A project-management API (Asana, ClickUp, Notion), a shared-drive folder template, a calendar API (Google Calendar, Cal.com) |
 | Reporting | A project-management/analytics API, a shared reporting doc template, Slack's API |
-| Retention signals | A CRM or CS platform (HubSpot, Salesforce, Vitally), an email/calendar API for contact recency, an ad-platform API (Meta, Google Ads) |
+| Retention signals | GoHighLevel as the CRM / system of record (or an equivalent CRM/CS platform: HubSpot, Salesforce, Vitally), an email/calendar API for contact recency, an ad-platform API (Meta, Google Ads) |
+| Billing signals | Stripe (Billing API + webhooks, read-only): failed/declined payments, downgrades, involuntary churn, and MRR |
+| Portal & access verification | Playwright (headless log-in checks and UI provisioning where a portal/ad account exposes no API), gated and owner-approved for anything touching a client's own systems |
 | Client-facing sends | Gmail, Slack, WhatsApp Business API, an approval-queue UI |
-| CRM / system of record | A NocoDB- or Airtable-style structured database |
+| CRM / system of record | GoHighLevel (or an equivalent structured backend: a NocoDB- or Airtable-style database) |
+| Orchestration / triggers | n8n (Stripe/contract webhooks, approval fan-out, cost-gate re-scans, scheduled hygiene sweeps) |
 | Cost / caching | A paid enrichment/analytics provider (gated), a keyed cache store (Redis) |
 | Resilience | A retry/backoff library (Tenacity), an alert channel (Slack, PagerDuty) |
 
 ## Repo structure
 
 - `CLAUDE.md`: the 3-layer architecture note and operating principles
-- `directives/`: the 10 policy SOPs
-- `.claude/skills/`: the 10 skills
+- `directives/`: the 11 policy SOPs
+- `.claude/skills/`: the 11 skills
 - `executions/`: 3 illustrative deterministic scripts
 - `context/agency-profile.md`: the fictional agency (Northbeam Studio) and AM persona (Maya) running this system
 - `context/client-book.md`: the fictional client roster (hero accounts: Meridian Wellness Clinic, Harmony Dental, Apex Roofing, Lumeo Skincare), reused from the real demo video's own fixture data

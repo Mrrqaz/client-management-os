@@ -21,7 +21,8 @@ Adapted from `timscheuerai/content-vault` (github.com/timscheuerai/content-vault
 
 ## Intended Integrations (not live in this demo)
 
-- **Channel send APIs** (Gmail, Slack, WhatsApp) would deliver the approved client-facing message on whichever channel it was drafted for. Here, "sent" is a logged action against the fixture, not a live send.
+- **Channel send APIs** (Gmail, Slack, and the WhatsApp Business API) would deliver the approved client-facing message on whichever channel it was drafted for. Here, "sent" is a logged action against the fixture, not a live send.
+- **n8n** would be the trigger/orchestration layer that actually fans this stage out: an approval event at `client-facing-approval-gate` fires the n8n flow that fans this compiler's outputs to their destinations (the channel send, the specialist hand-off queue, the `client-book-sync` write, the pack update), and other cross-skill triggers ride the same layer, a contract-signed event firing `handoff-intake`, a `cost-and-risk-guard` gate result firing a `retention-risk-scan` re-scan. n8n orchestrates the wiring between skills; it never authors content or bypasses a gate. Named as an intended integration, not run here.
 - **A specialist hand-off queue** would deliver the approved hand-off note to the right agent (a Paid Ads specialist, an outreach agent). This stage drops the note into that queue; it never acts as the specialist, and the note carries no authority to spend or send on its own.
 - **A document or report generator** (a Google Docs or Notion API, or a PDF builder) would render the compiled pack into the artifact Maya actually reads. Here the pack is compiled in-repo against the fixture.
 - **`client-book-sync`** owns the write to the client-book row via `executions/client_book_writer.py`. This stage hands it the state change and the reason; the write happens there under the single-writer pattern this repo's `CLAUDE.md` describes.

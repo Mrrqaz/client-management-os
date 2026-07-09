@@ -23,6 +23,16 @@ A result pulled within its defined freshness window is reused, not re-fetched. O
 past that window, or a material change in the account's own signals, justifies paying for a
 fresh pull.
 
+## The dollar dimension
+
+Health tier decides *whether* the expensive path is warranted; the account's real dollar value
+decides *how much* an outsized spend is worth escalating for. Stripe (via `billing_signal_watch.md`)
+anchors that dimension: a RED account carrying meaningful MRR justifies a deeper paid look than a
+RED account on a token plan, and the estimated spend in a Step 3 escalation is weighed against the
+revenue actually at risk. This never overrides the tier gate, a GREEN account is still skipped
+regardless of its MRR; the dollar figure only sharpens the escalate-before-spend decision on an
+account that already cleared the tier check.
+
 ## Escalation before expensive work, not after
 
 Where a step would be unusually costly (an account-wide re-scan outside the normal cadence, a

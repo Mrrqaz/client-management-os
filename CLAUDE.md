@@ -15,7 +15,7 @@ the human owns.
 
 ## System shape
 
-Five pipeline stages a client moves through, plus five things that run underneath the whole
+Five pipeline stages a client moves through, plus six things that run underneath the whole
 flow rather than living in one stage:
 
 1. `handoff-intake` (Stage 1: Handoff comes in)
@@ -28,14 +28,19 @@ flow rather than living in one stage:
 8. `learning-loop` (Control: Learning loop)
 9. `cost-and-risk-guard` (Control: Cost + risk control)
 10. `failure-containment` (Control: never auto-send bad output)
+11. `billing-signal-watch` (Sensor: Stripe money-side distress)
 
-Stages 1-5 are the visible arc a client's account moves through. Stages 6-10 aren't a
+Stages 1-5 are the visible arc a client's account moves through. Stages 6-11 aren't a
 scene anyone visits, they're infrastructure every stage above depends on. `failure-containment`
-is the tenth control, not in the original four-box diagram band, because the real CM scope
+is the one addition beyond the original four-box diagram band, because the real CM scope
 names "handles its own failure cleanly, never sends bad output" as its own trust-closing pillar
 distinct from spotting risk in the client's world, and that deserved its own policy rather than
-being folded into a stage it doesn't quite belong to. See `context/decisions-log.md` for the
-reasoning I logged when I made that call.
+being folded into a stage it doesn't quite belong to. `billing-signal-watch` is a second
+addition: a read-only Stripe sensor that catches money-side distress (a failed renewal, a
+downgrade, an involuntary churn) a relationship score and a performance dashboard both miss, and
+feeds it to `retention-risk-scan`'s commercial-distress track and `cost-and-risk-guard`'s dollar
+dimension. See `context/decisions-log.md` for the reasoning I logged on the failure-containment
+call.
 
 ## Operating principles
 
@@ -56,8 +61,20 @@ reasoning I logged when I made that call.
    discipline as the spend gate in my Outbound Signal OS repo, reused here because it's the
    right pattern for both.
 6. **Integrations are stated, not wired.** Every skill names the real tool/API it would connect
-   to (a shared drive or Sheet, Gmail/Slack/WhatsApp, a CRM, a specialist agent). None of it is
-   live in this repo.
+   to (a shared drive or Sheet, Gmail / Slack / the WhatsApp Business API, GoHighLevel as the CRM /
+   system of record, Stripe for billing signals, Playwright for portal/access checks, n8n as the
+   trigger/orchestration layer, a specialist agent). None of it is live in this repo.
+
+## Runtime: System Pack view, Hermes for the AI-Employee delivery
+
+This repo is the **System-Pack / Claude-Code view** of the CM hub: the skills, directives, and
+executions as they'd be installed into an AI-native buyer's own agentic OS. The **AI-Employee
+delivery of the same hub runs on Hermes** (the autonomous employee runtime), 24/7, with **Claude
+Code as the take-control surface** when the operator wants to step in. Same skills, same gates,
+same client book; the route only changes which surface is the primary orchestration layer.
+`n8n` is the trigger/orchestration layer underneath either route, firing the cross-skill triggers
+(contract-signed → `handoff-intake`, approval → `approval-pack-assembler` fan-out, cost-gate →
+`retention-risk-scan` re-scan, Stripe webhook → `billing-signal-watch`).
 
 ## File map
 
@@ -65,8 +82,8 @@ reasoning I logged when I made that call.
 - `context/client-book.md`: the fictional client roster the worked examples reference
 - `context/decisions-log.md`: fictional seeded decisions showing the skills in use, including
   one modeled directly on a real principle from the production CM scope
-- `directives/`: 10 policy SOPs, one per skill
-- `.claude/skills/`: the 10 skills
+- `directives/`: 11 policy SOPs, one per skill
+- `.claude/skills/`: the 11 skills
 - `executions/`: 3 illustrative deterministic scripts
 
 ## Worked example

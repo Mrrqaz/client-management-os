@@ -21,9 +21,10 @@ Adapted from `VoltAgent/awesome-claude-code-subagents` (github.com/VoltAgent/awe
 
 ## Intended Integrations (not live in this demo)
 
-- **A CRM or account-health platform** (HubSpot, Salesforce, or a CS tool like Vitally/Catalyst) would feed usage, sentiment, and health history so the value-not-proved read is grounded in the record, not a manual recollection.
+- **GoHighLevel** (the agency's CRM / pipeline / system of record, or an equivalent CRM/CS platform such as HubSpot, Salesforce, or Vitally) would feed usage, contact, and health history so the value-not-proved read is grounded in the record, not a manual recollection.
 - **An email/calendar API** (Gmail + Google Calendar, or Outlook) would compute the champion's genuine last one-to-one contact date, so "quiet past 45 days" is measured against real thread and meeting recency instead of estimated.
 - **An ad-platform API** (Meta, Google Ads) would feed the ROAS/delivery trend the performance-drift signal reads, and surface operational anomalies (account access dropped, pixel firing broken) as they happen.
+- **Stripe billing-health events**, surfaced by `billing-signal-watch` (`directives/billing_signal_watch.md`), feed a separate commercial-distress track into this stage: a failed or declined subscription payment, a downgrade, or involuntary churn is a hard commercial signal, watched alongside the operational/source anomalies in Step 5, not folded into the relationship stack. It drafts a "here's the billing signal, here's what I'd do" escalation that crosses `client-facing-approval-gate` like any other client-facing draft.
 - None of these are wired here. This skill demonstrates the scoring and drafting logic against the fixture client book in `context/client-book.md`; the deterministic tier math lives in `executions/retention_risk_score.py`.
 
 ## Step 1: Score "Value Not Proved" (lead signal)
@@ -53,6 +54,8 @@ A YELLOW is a deliberate hold, not a soft alarm nobody acts on: it says one thin
 ## Step 5: Detect Operational and Source Anomalies (separate track)
 
 Independently of the relationship score, watch the client's own systems for hard operational breaks: an ad account losing access, a tracking pixel that stopped firing, a data source that went dark. These aren't relationship signals and don't enter the Step 4 stack. When one is found, this stage drafts a "here's what broke, here's what I'd do" escalation instead of a save-play. Note the boundary: detecting and escalating the anomaly is this stage's job; retrying a broken source, or containing the system's own failure so it never sends unverified output, is `failure-containment`'s (`directives/failure_containment.md`).
+
+A commercial-distress signal is watched on this same separate track, but it's `billing-signal-watch` that detects it (`directives/billing_signal_watch.md`), not this stage: a Stripe failed/declined payment, a downgrade, or an involuntary-churn event. When `billing-signal-watch` hands one over, this stage treats it exactly like an operational anomaly, as its own escalation, not a fourth entry in the relationship stack, and drafts the "here's the billing signal, here's what I'd do" note for the gate. A billing signal never silently flips the relationship tier; it rides its own track and its own draft.
 
 ## Step 6: Draft the Save-Play or the Escalation
 

@@ -30,6 +30,12 @@ draft: relationship risk drafts a save-play, an operational anomaly drafts a "he
 broke, here's what I'd do" escalation. Neither auto-sends; both cross
 `client_facing_approval_gate.md`.
 
+A third, commercial-distress track rides alongside these but is detected by
+`billing_signal_watch.md`, not scored here: a Stripe failed/declined payment, a downgrade, or an
+involuntary-churn event. When `billing-signal-watch` hands one over, this stage drafts it as its
+own escalation, the same shape as an operational anomaly, and never folds it into the relationship
+signal stack. A billing signal never silently flips the relationship tier.
+
 ## The hub boundary
 
 When the drift is in a specialist's territory (media performance is a Paid Ads problem, not a
